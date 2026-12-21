@@ -28,13 +28,15 @@ The check score summarizes the rules run against the supplied diff. Use the line
 
 ## Quick start
 
+The Git field starts with [this repository](https://github.com/anwesh-personal/agent-blackbox). Select **Review changes** to inspect it, or paste a Git URL of your own.
+
 Open `index.html`, paste a public GitHub pull request or commit URL, and select **Review changes**. Public GitHub and GitLab repository links review the latest commit. For local changes or private repositories, run the local recorder.
 
 Requires only stock Node.js (`node >= 18`) and `git`. Zero `npm install` needed!
 
 ```bash
-# 1. Clone your fork
-git clone https://github.com/YOUR_USERNAME/agent-blackbox.git
+# 1. Clone the project
+git clone https://github.com/anwesh-personal/agent-blackbox.git
 cd agent-blackbox
 
 # 2. Launch the Live Cockpit Web HUD (paste any GitHub PR/commit/repo URL or local path in the top bar!)
