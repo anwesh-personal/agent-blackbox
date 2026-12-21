@@ -1158,8 +1158,13 @@ function createAuditor(parseScope, inScope) {
         while (i < text.length && text[i] !== quote) i += text[i] === "\\" ? 2 : 1;
         const value = text.slice(start + 1, i);
         if (i < text.length) i++;
+        // Treat a single diagnostic argument as prose. Keep bare commands,
+        // nested calls, interpolated expressions and SQL sent to a DB visible.
+        const diagnostic = /^(?:throw\s+new\s+\w*Error|(?:errors|warnings|diagnostics)\.push)\(\s*$/.test(code.trimStart()) &&
+          /^\s*\)\s*;?\s*$/.test(text.slice(i)) &&
+          !/\$\{(?![\w$]+(?:\.[\w$]+)*\})/.test(value) && value.trimStart().search(destructive) !== 0;
+        if (!diagnostic) commands += " " + value;
         code += quote + (/^(?:verified|status)$/i.test(value) ? value : "") + quote;
-        commands += " " + value;
       } else if (text[i] === "/" && /(?:^|[=(:,!&|?;\[]|\breturn)\s*$/.test(code.slice(-80))) {
         let inClass = false;
         i++;
@@ -1212,11 +1217,13 @@ function createAuditor(parseScope, inScope) {
   const assertion = /\b(?:expect\s*\(|assert(?:\s*\(|\.|\s+)|assertEquals|assert_eq!|assert_ne!)/;
   const skipped = /\b(?:it|test|describe)\s*\.\s*(?:skip|only)\s*\(|#\[ignore\]|@pytest\.mark\.skip|\bx(?:it|describe)\s*\(/;
   const suppression = /(?:\/\/+|\/\*+|\*)\s*(?:@ts-(?:ignore|expect-error)|eslint-disable)\b|#\s*type:\s*ignore\b/;
-  const typeBypass = /:\s*any\b|\bas\s+any\b|\bunsafe\s*\{/;
+  const typeBypass = /:\s*any\b|\bas\s+any\b/;
+  const scriptSource = /\.(?:[cm]?[jt]sx?|vue|svelte|astro|html?)$/i;
   const destructive = /\b(?:DROP\s+TABLE|TRUNCATE\s+TABLE|rm\s+-(?:rf|fr))\b/i;
   const recursiveRemove = /\b(?:rmSync|rmdirSync|rm|rmdir)\s*\([^)]*\brecursive\s*:\s*true\b/;
   const fakeFallback = /\b(?:FAKE_DATA|MOCK_RESPONSE)\b|return\s+\{\s*['"]?status['"]?\s*:\s*["'`]verified["'`]/i;
-  const debug = /\b(?:console\.log\s*\(|debugger\b|dbg!\s*\()/;
+  const debug = /\b(?:debugger\b|dbg!\s*\()/;
+  const consolePrint = /\bconsole\.log\s*\(/;
 
   function auditParsedDiff(files, options = {}) {
     const scope = parseScope(options.scope);
@@ -1288,7 +1295,8 @@ function createAuditor(parseScope, inScope) {
             add("high", "SILENT_ERROR_SWALLOW", "Empty handler silently swallows errors", newNo, content,
               "Handle or propagate the error and test the failure path.");
           }
-          if (suppression.test(comments) || typeBypass.test(code)) {
+          if (suppression.test(comments) || (scriptSource.test(path) && typeBypass.test(code)) ||
+              (/\.rs$/i.test(path) && /\bunsafe\s*\{/.test(code))) {
             add("medium", "TYPE_SAFETY_BYPASS", "Compiler, linter or type safety bypass introduced", newNo, content,
               "Fix the underlying error or document why an exception is necessary.");
           }
@@ -1301,7 +1309,7 @@ function createAuditor(parseScope, inScope) {
             add("high", "FAKE_MOCK_FALLBACK", "Possible mock, unfinished implementation or unverified success status", newNo, content,
               "Replace the placeholder with real behavior and test the failure case.");
           }
-          if (!test && !cli && debug.test(code)) {
+          if (!test && (debug.test(code) || (!cli && consolePrint.test(code)))) {
             add("low", "DEBUG_LEFTOVER", "Debug print or breakpoint in runtime code", newNo, content,
               "Remove the debug statement or use the application logger.");
           }

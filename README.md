@@ -37,6 +37,8 @@ Filter by severity or select an axis on the radar. Open a finding to inspect its
 | `DEPENDENCY_DRIFT` | Changed dependency manifests |
 | `DEBUG_LEFTOVER` | Debug statements in application code |
 
+A changed manifest prompts a dependency review. A maintainer still needs to check the lockfile and run the package manager’s advisory scan. The rule does not establish that a dependency is vulnerable.
+
 The score summarizes heuristic matches in the supplied diff. It cannot establish repository security or merge readiness. Check the file count, review binary and metadata-only changes separately, and run the project tests. Incomplete reviews and diffs without text changes are unscored. Redaction covers recognized credential patterns only. Keep private diffs, reports and prompts confidential.
 
 ## Local and private repositories

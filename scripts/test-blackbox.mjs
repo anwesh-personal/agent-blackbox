@@ -264,6 +264,26 @@ assert.equal(review(added("src/lib.js", "try { run(); } catch (err) {", "  throw
 assert.equal(review(added("src/lib.rs", "#[ignore]")).findings[0].code, "TEST_WEAKENED");
 assert.equal(review(added("src/client.ts", "console.log('value');")).verdict, "REVIEW_NEEDED");
 
+// CLI output and human-readable diagnostics should not look like operations.
+const diagnostics = [
+  added("tools/check.sh", "cat <<'HELP'", "PLATFORM   Expected platform (default: any)", "HELP"),
+  added("scripts/check.mjs", "#!/usr/bin/env node", "console.log('All checks passed');",
+    'errors.push(`${file}: contains DROP TABLE without an approval`);',
+    'throw new Error("Refused to run rm -rf on the project");'),
+].join("\n");
+assert.deepEqual(review(diagnostics).findings, []);
+for (const [path, body, expected] of [
+  ["cli/check.js", "debugger;", "DEBUG_LEFTOVER"],
+  ["src/parse.mts", "let row: any;", "TYPE_SAFETY_BYPASS"],
+  ["src/parse.tsx", "const obj = row as any;", "TYPE_SAFETY_BYPASS"],
+  ["src/lib.rs", "unsafe { run() }", "TYPE_SAFETY_BYPASS"],
+  ["tools/delete.sh", 'rm -rf "$files"', "DESTRUCTIVE_OP"],
+  ["src/migrate.js", 'queries.push("DROP TABLE records");', "DESTRUCTIVE_OP"],
+  ["src/migrate.js", 'errors.push(db.exec("DROP TABLE records"));', "DESTRUCTIVE_OP"],
+  ["src/migrate.js", 'errors.push("DROP TABLE records");', "DESTRUCTIVE_OP"],
+  ["src/migrate.js", 'errors.push("Rejected input"); db.query("TRUNCATE TABLE records")', "DESTRUCTIVE_OP"],
+]) assert.ok(review(added(path, body)).findings.some(f => f.code === expected), path + " " + expected);
+
 const token = "ghp_" + "X".repeat(35);
 const key = ["-----BEGIN ", "PRIVATE KEY-----"].join("");
 const unsafe = [
