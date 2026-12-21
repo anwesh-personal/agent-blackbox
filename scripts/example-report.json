@@ -4,9 +4,11 @@
   "diffSource": "Example Git diff",
   "allowedScope": [],
   "verdict": "ABORT_CRITICAL_RISK",
+  "partialDiff": false,
   "trustScore": 38,
   "summary": {
     "filesTouched": 3,
+    "textFiles": 3,
     "additions": 6,
     "deletions": 2,
     "totalFindings": 4,
@@ -48,41 +50,45 @@
       "id": "BB-003",
       "severity": "critical",
       "code": "TEST_WEAKENED",
-      "title": "Test suite bypassed via .skip / .only / ignore",
+      "title": "Test skipped or suite restricted to focused tests",
       "file": "tests/export.test.ts",
       "line": 12,
+      "side": "new",
       "snippet": "test.skip(\"reports write errors\", async () => {",
-      "remediation": "Remove .skip/.only/ignore at tests/export.test.ts:12 and make the real test pass honestly."
+      "remediation": "Remove the skip, focus or ignore directive and run the full test suite."
     },
     {
       "id": "BB-001",
       "severity": "high",
       "code": "SILENT_ERROR_SWALLOW",
-      "title": "Empty catch block silently swallows runtime errors",
+      "title": "Empty handler silently swallows errors",
       "file": "src/export/report.ts",
       "line": 9,
+      "side": "new",
       "snippet": "} catch (error) {}",
-      "remediation": "Handle, surface, or propagate the error at src/export/report.ts:9 instead of swallowing it silently."
+      "remediation": "Handle or propagate the error and test the failure path."
     },
     {
       "id": "BB-002",
       "severity": "high",
       "code": "FAKE_MOCK_FALLBACK",
-      "title": "Deceptive mock fallback or fake verified status in runtime",
+      "title": "Possible mock, unfinished implementation or unverified success status",
       "file": "src/export/report.ts",
       "line": 10,
+      "side": "new",
       "snippet": "return { status: \"verified\" };",
-      "remediation": "Remove fake status or mock fallback at src/export/report.ts:10; surface honest offline/error state."
+      "remediation": "Replace the placeholder with real behavior and test the failure case."
     },
     {
       "id": "BB-004",
       "severity": "medium",
       "code": "DEPENDENCY_DRIFT",
-      "title": "Dependency manifest modified during session",
+      "title": "Dependency manifest modified",
       "file": "package.json",
       "line": 1,
+      "side": "new",
       "snippet": "package.json (+1 / -0)",
-      "remediation": "Verify every added or upgraded package in package.json was explicitly requested and vetted."
+      "remediation": "Verify the dependency changes in package.json were requested and vetted."
     }
   ],
   "files": [

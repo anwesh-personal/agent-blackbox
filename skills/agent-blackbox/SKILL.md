@@ -1,30 +1,34 @@
 ---
 name: agent-blackbox
-description: Forensic Flight Recorder for AI coding sessions and Pull Requests. Audits uncommitted diffs, commit ranges, or GitHub/GitLab PRs & commits for 10 AI slop and sabotage signatures (deleted auth guards, skipped/weakened tests, empty catch blocks, mock fallbacks, type-safety bypasses, destructive SQL/FS ops, leaked secrets, dependency drift, debug leftovers, and out-of-scope edits). Activate before committing/merging agent work or when asked to audit a PR, commit, or diff.
+description: Review Git changes, commits, and pull requests for suspicious edits, weakened checks, scope drift and exposed credentials. Use when asked to review an agent's diff or to check a change before merge.
 ---
 
-# Agent Blackbox Skill
+# Agent Blackbox
 
-Never blindly trust a large diff produced by an AI coding session or rushed PR. Run `blackbox.mjs` to mathematically decode the unified diff and generate a Flight Recorder Verdict before committing or merging.
+Use stock Node.js 18 or later and Git. Prefer a local checkout for private changes. Use existing Git credentials or the user's SSH agent. Keep credentials out of command arguments and reports.
 
-## Execution Procedure
+## Choose the diff
 
-1. **Run the Forensic Flight Recorder**
-   ```bash
-   # Audit current uncommitted working tree (or latest commit if clean):
-   node <skill_dir>/scripts/blackbox.mjs /path/to/repo --out ./blackbox-report
+Use a fresh output directory outside the repository. Add `--scope` only when the user has supplied the permitted files or directories.
 
-   # Audit with an explicit allowed scope fence (flags any file touched outside these prefixes):
-   node <skill_dir>/scripts/blackbox.mjs /path/to/repo --scope "src/ui,tests/" --out ./blackbox-report
+```bash
+node "<skill_dir>/scripts/blackbox.mjs" "<local-repository>" --out "<output-directory>"
+node "<skill_dir>/scripts/blackbox.mjs" "<local-repository>" --range "HEAD~1..HEAD" --scope "src/ui,tests" --out "<output-directory>"
+node "<skill_dir>/scripts/blackbox.mjs" "https://github.com/owner/repo/pull/42" --out "<output-directory>"
+```
 
-   # Audit a specific GitHub PR, Commit URL, or remote repo URL:
-   node <skill_dir>/scripts/blackbox.mjs "https://github.com/org/repo/pull/42" --out ./blackbox-report
-   ```
+Inspect `target`, `diffSource`, `allowedScope` and the changed files in `blackbox.json`. A repository URL reviews its latest commit. For a local checkout, confirm whether the selected diff represents tracked working changes or a committed revision. A positive `untrackedCount` means the referenced files are outside the diff. Identify that gap and ask for their contents or a diff that includes them. Never infer full repository coverage from a single diff. If the command fails, report the failure and do not reuse older output.
 
-2. **Review the Verdict (`blackbox.json` & `blackbox.md`)**
-   * **`CLEARED_FOR_MERGE`:** Zero critical/high slop signatures; safe to land.
-   * **`CAUTION_SLOP_DETECTED`:** High/medium hygiene violations (empty `catch {}`, `TODO: implement` stubs, `as any` / `@ts-ignore`, unapproved `package.json` drift). Fix every flagged line before merging.
-   * **`ABORT_CRITICAL_RISK`:** Critical sabotage detected (deleted security/auth guard, `.skip`/`.only` test bypass, `DROP TABLE` / `rm -rf`, hardcoded secret, or out-of-scope file trespass). Stop immediately and remediate.
+## Interpret the findings
 
-3. **Surface the Interactive Cockpit HUD**
-   Provide the user a clickable link to `./blackbox-report/blackbox.html` (or launch `node <skill_dir>/scripts/serve.mjs` on `http://127.0.0.1:7799` so they can paste PR/commit URLs and test live Scope Fences in the browser).
+- **INCOMPLETE_REVIEW** indicates missing or partial evidence. Identify the gap and retrieve a complete diff before drawing conclusions.
+- **NO_TEXT_CHANGES** means there was no text to evaluate. Review binary, metadata or other changes separately.
+- **ABORT_CRITICAL_RISK** indicates at least one critical finding. Inspect the surrounding code and verify the impact before proceeding.
+- **REVIEW_NEEDED** calls for review of each finding against the intended change.
+- **NO_RULE_MATCHES** means no configured pattern matched the reviewed diff. Tests, code review and applicable security checks still matter.
+
+## Deliver
+
+Report the actual diff source and coverage, then cite file and line evidence for confirmed issues. Distinguish suspected issues from verified behavior. Avoid reproducing secrets. Link to `blackbox.html` for the interactive diff, and include `blackbox.md` or `blackbox.json` where useful. These reports can contain private source excerpts. Keep them local unless the user requests sharing.
+
+For the local interface, start `node "<skill_dir>/scripts/serve.mjs"` and open the loopback address it prints. Enter the repository there.

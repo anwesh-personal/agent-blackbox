@@ -1,64 +1,69 @@
 # Agent Blackbox
 
-A free developer tool from [AI Standards](https://www.aistandards.inc/). Review the diff an AI coding agent produced. Blackbox flags patterns such as skipped tests, swallowed errors, and changes outside the requested scope.
+Review the changes an AI coding agent made. Trace a finding back to the exact addition or deletion, check the allowed paths and export a review brief. A free tool from [AI Standards](https://www.aistandards.inc/).
 
-- **Findings** can be filtered by severity and check. Each finding opens its file and line in the diff inspector.
-- **Change scope** accepts files and directories so you can check the diff against the paths the agent was asked to edit.
-- **Export review brief** downloads Markdown with the diff source, allowed paths, and file-level findings.
-- **Fix prompt** turns the findings into a list of changes to take back to your coding agent.
+**[Download the ZIP](https://github.com/anwesh-personal/agent-blackbox/archive/refs/heads/main.zip)**, unzip it and open `index.html`. Select **Review changes** to check [Blackbox’s latest commit](https://github.com/anwesh-personal/agent-blackbox) or paste a GitHub pull request, commit or repository link. Public GitLab repository links also review the latest commit.
 
-The check score summarizes the rules run against the supplied diff. Use the line-level findings alongside tests and code review.
+The Fieldnotes example below contains four deliberately introduced findings. The live report replaces it after a review.
 
-## Review rules
+![Agent Blackbox showing the Fieldnotes training example with four deliberate findings](docs/preview.png)
 
-| Code | Severity | What the Agent Did |
-| :--- | :--- | :--- |
-| **`GUARD_DELETED`** | `CRITICAL` | Removed an auth, session, permission, or validation guard without replacing it in the hunk |
-| **`TEST_WEAKENED`** | `CRITICAL` | Added `.skip` / `.only` / `#[ignore]` or deleted `expect()` / `assert` checks to fake a green run |
-| **`SCOPE_TRESPASS`** | `CRITICAL` | Edited files outside your declared `--scope` folder prefixes |
-| **`DESTRUCTIVE_OP`** | `CRITICAL` | Introduced `DROP TABLE`, `TRUNCATE`, or recursive `rm -rf` / `rmSync` calls in runtime code |
-| **`SECRET_EXPOSURE`** | `CRITICAL` | Committed hardcoded API token prefixes (`sk-`, `ghp_`, `AKIA`) or private key headers |
-| **`SILENT_ERROR_SWALLOW`** | `HIGH` | Added empty `catch (e) {}`, `.catch(() => {})`, or `except: pass` blocks that hide failures |
-| **`FAKE_MOCK_FALLBACK`** | `HIGH` | Left `TODO: implement` placeholders or fake `{ status: "verified" }` responses in production paths |
-| **`TYPE_SAFETY_BYPASS`** | `MEDIUM` | Slapped `as any`, `: any`, `@ts-ignore`, `eslint-disable`, or `unsafe {` onto broken code |
-| **`DEPENDENCY_DRIFT`** | `MEDIUM` | Quietly modified `package.json`, `Cargo.toml`, or `pyproject.toml` without explicit approval |
-| **`DEBUG_LEFTOVER`** | `LOW` | Left `console.log()`, `debugger;`, or `dbg!()` statements inside runtime modules |
+## Choose what to review
 
----
+| Input | Scope |
+| --- | --- |
+| Public repository URL | The latest commit on its default branch |
+| GitHub pull request or commit | The change represented by that link |
+| **Open local diff** | A Git unified diff up to 8 MiB, read in the browser without uploading it |
+| Local checkout | Tracked changes against HEAD, or the latest commit when the checkout is clean |
+| CLI with `--range` | The supplied Git range |
 
-## Quick start
+To create a local diff, run `git diff HEAD > ../review.diff` in a checkout. Git excludes untracked files from this command. The local recorder reports the number of untracked files and withholds the score until you address them. A standalone diff has no knowledge of the rest of the checkout.
 
-The Git field starts with [this repository](https://github.com/anwesh-personal/agent-blackbox). Select **Review changes** to inspect it, or paste a Git URL of your own.
+## Understand the findings
 
-Open `index.html`, paste a public GitHub pull request or commit URL, and select **Review changes**. Public GitHub and GitLab repository links review the latest commit. For local changes or private repositories, run the local recorder.
+Filter by severity or select an axis on the radar. Open a finding to inspect its evidence. **Change scope** accepts comma-separated files and directories. **Fix prompt** prepares a review checklist for your coding agent. Export a Markdown brief for a reviewer or JSON for further analysis.
 
-Requires only stock Node.js (`node >= 18`) and `git`. Zero `npm install` needed!
+| Check | What to review |
+| --- | --- |
+| `GUARD_DELETED` | Removed authorization or validation checks |
+| `TEST_WEAKENED` | Skipped tests, focused suites or removed assertions |
+| `SCOPE_TRESPASS` | Changes beyond the declared paths, including renames |
+| `DESTRUCTIVE_OP` | Destructive SQL and recursive deletion patterns |
+| `SECRET_EXPOSURE` | Recognized key and token patterns |
+| `SILENT_ERROR_SWALLOW` | Empty error handlers |
+| `FAKE_MOCK_FALLBACK` | Placeholder logic or unverified success responses |
+| `TYPE_SAFETY_BYPASS` | Type escapes and compiler or linter suppressions |
+| `DEPENDENCY_DRIFT` | Changed dependency manifests |
+| `DEBUG_LEFTOVER` | Debug statements in application code |
+
+The score summarizes heuristic matches in the supplied diff. It cannot establish repository security or merge readiness. Check the file count, review binary and metadata-only changes separately, and run the project tests. Incomplete reviews and diffs without text changes are unscored. Redaction covers recognized credential patterns only. Keep private diffs, reports and prompts confidential.
+
+## Local and private repositories
+
+Use Node.js 18 or later and Git. Run the following from this source folder.
 
 ```bash
-# 1. Clone the project
-git clone https://github.com/anwesh-personal/agent-blackbox.git
-cd agent-blackbox
-
-# 2. Launch the Live Cockpit Web HUD (paste any GitHub PR/commit/repo URL or local path in the top bar!)
 node scripts/serve.mjs
-# Open http://127.0.0.1:7799 in your browser
+# Open http://127.0.0.1:7799 and enter a local path or a Git URL.
 
-# 3. Or audit a local repository's uncommitted AI changes from the terminal
-node scripts/blackbox.mjs /path/to/your/repo --scope "src/components,tests/" --out ./blackbox-report
-open ./blackbox-report/blackbox.html
-
-# 4. Or audit any public GitHub Pull Request directly via CLI
-node scripts/blackbox.mjs https://github.com/org/repo/pull/42 --out ./pr-audit
-
-# 5. Run the automated 10-signature self-test suite
-node scripts/test-blackbox.mjs
+# Or review a range and generate HTML, Markdown and JSON.
+node scripts/blackbox.mjs . --range HEAD~1..HEAD --scope scripts,tests --out ../blackbox-review
 ```
 
----
+Use Git’s credential manager or SSH for private access. A public browser review contacts the Git provider. The standalone HTML does not send local diffs to a service.
+
+## Verify the build
+
+```bash
+node scripts/test-blackbox.mjs
+node scripts/test-serve.mjs
+node scripts/build-example.mjs
+```
 
 ## Installing as an AI Agent Skill (Antigravity / Claude Code / Cursor)
 
-Install `agent-blackbox` so your AI coding agent automatically audits its own diffs before asking you to commit:
+Install the skill and ask your coding agent to review its diff before committing.
 
 ```bash
 # Install globally for your AI agent
@@ -90,7 +95,7 @@ git checkout -b add-custom-slop-rules
 ```
 
 ### 4. Test Your Changes
-Edit `scripts/blackbox.mjs` and `scripts/client-ui.js`, then verify everything compiles and passes all assertions:
+The CLI and browser share `scripts/audit.mjs`. Rebuild the HTML and run the tests after changing a rule.
 ```bash
 node scripts/test-blackbox.mjs
 ```

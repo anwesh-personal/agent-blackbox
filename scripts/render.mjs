@@ -8,6 +8,7 @@
 
 import { readFileSync } from "node:fs";
 import { parseScope, inScope } from "./scope.mjs";
+import { createAuditor } from "./audit.mjs";
 
 const CLIENT_UI_JS = readFileSync(new URL("./client-ui.js", import.meta.url), "utf8");
 const INTERFACE_CSS = readFileSync(new URL("./interface.css", import.meta.url), "utf8").replace(
@@ -25,30 +26,37 @@ const BRAND_MARK = readFileSync(new URL("./assets/ais-lockup.svg", import.meta.u
 
 export function renderMarkdownReport(report) {
   const s = report.summary;
+  const safe = value => String(value ?? "").replace(/[\r\n|\x60]/g, " ").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const score = value => Number.isFinite(value) ? value + "/100" : "Unscored";
+  const coverage = report.untrackedCount ? report.untrackedCount + " untracked files were outside the diff. Review those files separately." : report.partialDiff ? "Partial diff. Obtain the full changes before deciding." :
+    s.textFiles === 0 ? "No text changes were available for review." :
+    (s.textFiles ?? report.files.filter(file => file.hunks.length).length) + " of " + s.filesTouched + " changed files include text. Review binary and metadata changes separately.";
   const rows = report.findings.length
     ? report.findings
         .map(
           (f) =>
-            `| **${f.id}** | \`${f.severity.toUpperCase()}\` | \`${f.code}\` | \`${f.file}:${f.line}\` | ${f.title} | ${f.remediation} |`
+            `| **${f.id}** | \`${f.severity.toUpperCase()}\` | \`${f.code}\` | \`${safe(f.file)}:${f.line}\` | ${safe(f.title)} | ${safe(f.remediation)} |`
         )
         .join("\n")
-    : "| - | CLEAN | NONE | - | Zero AI slop or sabotage signatures detected | Ready to merge |";
+    : "| — | — | — | — | No rule matches in the supplied text | Verify coverage and run tests |";
 
   const axisRows = report.axes
-    .map((a) => `| **${a.axis}** | ${a.score}/100 |`)
+    .map((a) => `| **${a.axis}** | ${score(a.score)} |`)
     .join("\n");
 
-  return `# Agent Blackbox Flight Recording: ${report.target}
+  return `# Agent Blackbox Flight Recording: ${safe(report.target)}
 
 * **Verdict:** \`${report.verdict}\`
-* **Trust Score:** \`${report.trustScore}/100\`
-* **Diff Source:** \`${report.diffSource}\`
+* **Check score** \`${score(report.trustScore)}\`
+* **Diff Source:** \`${safe(report.diffSource)}\`
 * **Files Touched:** ${s.filesTouched} (+${s.additions} / -${s.deletions})
 * **Recorded At:** \`${report.recordedAt}\`
 
 ---
 
-## 1. Six-Axis Behavioral Integrity
+${coverage}
+
+## 1. Review checks
 
 | Integrity Axis | Score |
 | :--- | :--- |
@@ -132,8 +140,11 @@ export function renderHtmlReport(report, { sample = false } = {}) {
             <input type="text" id="repo-url-input" value="${targetUrl}" placeholder="https://github.com/owner/repo/pull/42" aria-describedby="source-help" autocomplete="off" spellcheck="false" enterkeyhint="go" required>
             <button type="submit" id="scan-submit-btn" class="button button-primary">Review changes <span aria-hidden="true">→</span></button>
           </form>
+          <button type="button" id="scope-reminder" hidden></button>
           <div class="source-meta">
-            <span id="source-help">GitHub PRs and commits, public GitHub or GitLab repositories</span>
+            <span id="source-help">Repository links review the latest commit. You can also use a GitHub PR or commit.</span>
+            <input type="file" id="diff-file" hidden accept=".diff,.patch,text/x-diff,text/x-patch">
+            <button type="button" id="open-diff" title="Choose a Git unified diff up to 8 MiB. The file stays in this browser.">Open local diff <span aria-hidden="true">↗</span></button>
             <span class="engine-pill" id="engine-status-pill">
               <span class="mini-ring" id="engine-spinner" aria-hidden="true"></span>
               <span class="engine-dot" id="engine-status-dot" aria-hidden="true"></span>
@@ -150,7 +161,7 @@ export function renderHtmlReport(report, { sample = false } = {}) {
     <section class="wrap report-workspace" aria-labelledby="hud-title">
       <header class="report-head">
         <div class="report-identity">
-          <p class="report-kicker" id="report-kicker">${sample ? "Sample diff review" : "Diff review"}</p>
+          <p class="report-kicker" id="report-kicker">${sample ? "Example findings · Select Review changes to check the Git URL" : "Diff review"}</p>
           <h2 id="hud-title"></h2>
           <p class="sub-meta" id="hud-sub"></p>
         </div>
@@ -182,7 +193,8 @@ export function renderHtmlReport(report, { sample = false } = {}) {
           <aside class="panel checks-panel">
             <h3 class="panel-title">Review checks</h3>
             <p class="panel-caption">Select a check to filter findings.</p>
-            <details class="chart-details" open>
+            <p class="panel-caption" id="unscored-notice" hidden></p>
+            <details class="chart-details" id="chart-details" open>
               <summary>Integrity radar</summary>
               <div class="hex-radar-shell" id="hex-radar-shell">
                 <div class="canvas-hud-controls">
@@ -240,11 +252,13 @@ export function renderHtmlReport(report, { sample = false } = {}) {
     </div>
   </footer>
   <script type="text/plain" id="license-notices">${NOTICES}</script>
+  <script type="application/json" id="report-data">${safeJson}</script>
   <script>
-let REPORT = ${safeJson};
+let REPORT = JSON.parse(document.getElementById('report-data').textContent);
 const SAMPLE_REPORT = ${sample};
 ${parseScope.toString()}
 ${inScope.toString()}
+${createAuditor.toString()}
 ${CLIENT_UI_JS}
   </script>
 </body>
